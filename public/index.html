@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="EventPulse — календарь событий с умными напоминаниями (ЛР №8, вариант 18)" />
+  <title>EventPulse — Календарь событий</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+        </div>
+        <div>
+          <h1>EventPulse</h1>
+          <p class="subtitle">Календарь событий с напоминаниями</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="emulate-reminder-btn" class="btn btn-ghost" title="Проверить и сэмулировать ближайшее напоминание">
+          <span aria-hidden="true">🔔</span> Тест напоминания
+        </button>
+        <button type="button" id="theme-toggle-btn" class="btn btn-icon" aria-label="Переключить тему" title="Переключить тему">
+          🌙
+        </button>
+        <button type="button" id="open-create-btn" class="btn btn-primary">
+          + Новое событие
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <!-- Сводные карточки -->
+      <section class="stats-grid" aria-label="Сводка по событиям">
+        <article class="stat-card">
+          <span class="stat-label">Показано событий</span>
+          <strong class="stat-value" id="stat-total">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">На сегодня</span>
+          <strong class="stat-value" id="stat-today">0</strong>
+        </article>
+        <article class="stat-card stat-card-soon">
+          <span class="stat-label">Начнутся скоро</span>
+          <strong class="stat-value" id="stat-soon">0</strong>
+        </article>
+      </section>
+
+      <!-- Панель управления: табы вида, периоды, фильтр по дате и поиск -->
+      <section class="toolbar" aria-label="Фильтры и вид календаря">
+        <div class="toolbar-row">
+          <!-- Табы переключения вида: Список / День -->
+          <div class="segmented-control" role="tablist" aria-label="Режим отображения">
+            <button type="button" role="tab" id="tab-list" class="seg-btn active" aria-selected="true" data-view="list">
+              Список
+            </button>
+            <button type="button" role="tab" id="tab-day" class="seg-btn" aria-selected="false" data-view="day">
+              День
+            </button>
+          </div>
+
+          <!-- Выборка по периоду (для режима списка) -->
+          <div class="filter-pills" id="range-pills" role="group" aria-label="Период выборки">
+            <button type="button" class="pill active" data-range="all">Все</button>
+            <button type="button" class="pill" data-range="today">Сегодня</button>
+            <button type="button" class="pill" data-range="week">Неделя</button>
+          </div>
+        </div>
+
+        <div class="toolbar-row">
+          <div class="date-filter-group">
+            <label for="date-filter" class="sr-only">Фильтр по дате</label>
+            <input type="date" id="date-filter" class="input" />
+            <button type="button" id="clear-date-btn" class="btn btn-ghost btn-sm" hidden>Сбросить</button>
+          </div>
+
+          <div class="search-group">
+            <label for="search-input" class="sr-only">Поиск событий</label>
+            <input type="search" id="search-input" class="input" placeholder="Поиск по названию или месту..." />
+          </div>
+        </div>
+      </section>
+
+      <!-- Вид 1: Список -->
+      <section id="list-view" aria-labelledby="tab-list">
+        <div id="events-list" class="events-grid"></div>
+      </section>
+
+      <!-- Вид 2: День (почасовая шкала) -->
+      <section id="day-view" aria-labelledby="tab-day" hidden>
+        <div class="day-nav">
+          <button type="button" id="prev-day-btn" class="btn btn-ghost btn-sm">← Пред. день</button>
+          <h2 id="day-view-title" class="day-title">Сегодня</h2>
+          <button type="button" id="next-day-btn" class="btn btn-ghost btn-sm">След. день →</button>
+        </div>
+        <div id="day-timeline" class="day-timeline"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>ЛР №8 · ИПМКН · БОЛДОВ АЛЕКСАНДР</p>
+    </footer>
+  </div>
+
+  <!-- Модальное окно создания / редактирования события -->
+  <div id="event-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">Новое событие</h2>
+        <button type="button" id="close-modal-btn" class="btn btn-icon" aria-label="Закрыть окно">✕</button>
+      </div>
+
+      <form id="event-form" novalidate>
+        <input type="hidden" id="event-id" />
+
+        <div class="form-field">
+          <label for="event-title">Название события</label>
+          <input type="text" id="event-title" class="input" placeholder="Например, Презентация проекта" required maxlength="120" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label for="event-datetime">Дата и время</label>
+            <input type="datetime-local" id="event-datetime" class="input" required />
+          </div>
+
+          <div class="form-field">
+            <label for="event-reminder">Напомнить за (мин)</label>
+            <input type="number" id="event-reminder" class="input" min="1" step="1" value="15" required />
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="event-location">Место проведения</label>
+          <input type="text" id="event-location" class="input" placeholder="Аудитория, адрес или ссылка" required maxlength="120" />
+        </div>
+
+        <p id="form-error" class="form-error" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button type="button" id="cancel-modal-btn" class="btn btn-ghost">Отмена</button>
+          <button type="submit" id="save-event-btn" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Контейнер для всплывающих напоминаний (эмуляция) -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
