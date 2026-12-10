@@ -83,11 +83,20 @@ async function initDb() {
   }
 }
 
-async function getEvents({ range, date, search } = {}) {
+async function getEvents({ range, from, to, date, search } = {}) {
   const conditions = [];
   const params = [];
 
-  if (date) {
+  if (from || to) {
+    if (from) {
+      conditions.push("substr(date_time, 1, 10) >= ?");
+      params.push(from);
+    }
+    if (to) {
+      conditions.push("substr(date_time, 1, 10) <= ?");
+      params.push(to);
+    }
+  } else if (date) {
     conditions.push("substr(date_time, 1, 10) = ?");
     params.push(date);
   } else if (range === "today") {
@@ -101,14 +110,20 @@ async function getEvents({ range, date, search } = {}) {
     params.push(toLocalDateStr(start), toLocalDateStr(end));
   }
 
+  const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  let rows = await all(`SELECT * FROM events ${whereClause} ORDER BY date_time ASC`, params);
+
+  // Фильтруем текст в JS, т.к. SQLite LOWER()/LIKE не работают с регистром кириллицы
   if (search && search.trim()) {
-    conditions.push("(LOWER(title) LIKE ? OR LOWER(location) LIKE ?)");
-    const pattern = `%${search.trim().toLowerCase()}%`;
-    params.push(pattern, pattern);
+    const query = search.trim().toLowerCase();
+    rows = rows.filter(
+      (ev) =>
+        ev.title.toLowerCase().includes(query) ||
+        ev.location.toLowerCase().includes(query)
+    );
   }
 
-  const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
-  return all(`SELECT * FROM events ${whereClause} ORDER BY date_time ASC`, params);
+  return rows;
 }
 
 async function getEventById(id) {

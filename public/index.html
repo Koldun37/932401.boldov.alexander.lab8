@@ -80,10 +80,12 @@
 
         <div class="toolbar-row">
           <div class="date-filter-group">
-            <label for="date-filter" class="sr-only">Фильтр по дате</label>
-            <input type="date" id="date-filter" class="input" />
-            <button type="button" id="clear-date-btn" class="btn btn-ghost btn-sm" hidden>Сбросить</button>
-          </div>
+          <label for="date-from" class="date-label">С</label>
+          <input type="date" id="date-from" class="input" aria-label="Дата начала периода" />
+          <label for="date-to" class="date-label">по</label>
+          <input type="date" id="date-to" class="input" aria-label="Дата окончания периода" />
+          <button type="button" id="clear-date-btn" class="btn btn-ghost btn-sm" hidden>Сбросить</button>
+        </div>
 
           <div class="search-group">
             <label for="search-input" class="sr-only">Поиск событий</label>

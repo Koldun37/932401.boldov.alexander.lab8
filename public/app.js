@@ -1,7 +1,8 @@
 const state = {
   view: "list",            // "list" | "day"
   range: "all",            // "all" | "today" | "week"
-  selectedDate: "",        // YYYY-MM-DD (фильтр)
+  dateFrom: "",
+  dateTo: "",        // YYYY-MM-DD (фильтр)
   dayViewDate: toLocalDateStr(new Date()),
   search: "",
   events: [],
@@ -18,8 +19,8 @@ const el = {
   tabList: document.getElementById("tab-list"),
   tabDay: document.getElementById("tab-day"),
   rangePills: document.getElementById("range-pills"),
-  dateFilter: document.getElementById("date-filter"),
-  clearDateBtn: document.getElementById("clear-date-btn"),
+  dateFrom: document.getElementById("date-from"),
+  dateTo: document.getElementById("date-to"),  clearDateBtn: document.getElementById("clear-date-btn"),
   searchInput: document.getElementById("search-input"),
   prevDayBtn: document.getElementById("prev-day-btn"),
   nextDayBtn: document.getElementById("next-day-btn"),
@@ -94,18 +95,18 @@ function formatCountdown(mins) {
 // --- API-запросы ---
 async function fetchEvents() {
   const params = new URLSearchParams();
-
-  if (state.view === "day") {
-    params.set("date", state.dayViewDate);
-  } else if (state.selectedDate) {
-    params.set("date", state.selectedDate);
-  } else if (state.range !== "all") {
+    if (state.view === "day") {
+        params.set("date", state.dayViewDate);
+    } else if (state.dateFrom || state.dateTo) {
+    if (state.dateFrom) params.set("from", state.dateFrom);
+    if (state.dateTo) params.set("to", state.dateTo);
+    } else if (state.range !== "all") {
     params.set("range", state.range);
-  }
+    }
 
-  if (state.search.trim()) {
-    params.set("search", state.search.trim());
-  }
+if (state.search.trim()) {
+  params.set("search", state.search.trim());
+}
 
   const res = await fetch(`/api/events?${params.toString()}`);
   const data = await res.json();
@@ -377,36 +378,58 @@ el.tabList.addEventListener("click", () => {
 
 el.tabDay.addEventListener("click", () => {
   state.view = "day";
-  if (state.selectedDate) state.dayViewDate = state.selectedDate;
+  if (state.dateFrom) state.dayViewDate = state.dateFrom;
   fetchEvents();
 });
+
+function resetCustomRangeInputs() {
+  state.dateFrom = "";
+  state.dateTo = "";
+  el.dateFrom.value = "";
+  el.dateTo.value = "";
+  el.dateFrom.max = "";
+  el.dateTo.min = "";
+  el.clearDateBtn.hidden = true;
+}
+
+function syncActiveRangePill() {
+  const hasCustomRange = Boolean(state.dateFrom || state.dateTo);
+  el.rangePills.querySelectorAll(".pill").forEach((p) => {
+    p.classList.toggle("active", !hasCustomRange && p.dataset.range === state.range);
+  });
+}
 
 el.rangePills.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-range]");
   if (!btn) return;
   state.range = btn.dataset.range;
-  state.selectedDate = "";
-  el.dateFilter.value = "";
-  el.clearDateBtn.hidden = true;
-
-  el.rangePills.querySelectorAll(".pill").forEach((p) => p.classList.remove("active"));
-  btn.classList.add("active");
+  resetCustomRangeInputs();
+  syncActiveRangePill();
   fetchEvents();
 });
 
-el.dateFilter.addEventListener("change", () => {
-  state.selectedDate = el.dateFilter.value;
-  el.clearDateBtn.hidden = !state.selectedDate;
-  if (state.selectedDate) {
-    state.dayViewDate = state.selectedDate;
+function handleDateRangeChange() {
+  state.dateFrom = el.dateFrom.value;
+  state.dateTo = el.dateTo.value;
+
+  // Не даём выбрать дату "по" раньше даты "с"
+  el.dateTo.min = state.dateFrom || "";
+  el.dateFrom.max = state.dateTo || "";
+
+  el.clearDateBtn.hidden = !(state.dateFrom || state.dateTo);
+  if (state.dateFrom) {
+    state.dayViewDate = state.dateFrom;
   }
+  syncActiveRangePill();
   fetchEvents();
-});
+}
+
+el.dateFrom.addEventListener("change", handleDateRangeChange);
+el.dateTo.addEventListener("change", handleDateRangeChange);
 
 el.clearDateBtn.addEventListener("click", () => {
-  state.selectedDate = "";
-  el.dateFilter.value = "";
-  el.clearDateBtn.hidden = true;
+  resetCustomRangeInputs();
+  syncActiveRangePill();
   fetchEvents();
 });
 

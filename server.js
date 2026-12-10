@@ -65,10 +65,10 @@ function validateEventBody(body) {
   };
 }
 
-// GET /api/events?range=today|week&date=YYYY-MM-DD&search=...
+// GET /api/events?range=today|week&from=YYYY-MM-DD&to=YYYY-MM-DD&date=YYYY-MM-DD&search=...
 app.get("/api/events", async (req, res) => {
   try {
-    const { range, date, search } = req.query;
+    const { range, from, to, date, search } = req.query;
 
     if (range && !["all", "today", "week"].includes(range)) {
       return res.status(400).json({ error: "Параметр range должен быть all, today или week" });
@@ -78,8 +78,18 @@ app.get("/api/events", async (req, res) => {
       return res.status(400).json({ error: "Параметр date должен быть в формате YYYY-MM-DD" });
     }
 
+    if ((from && !DATE_REGEX.test(from)) || (to && !DATE_REGEX.test(to))) {
+      return res.status(400).json({ error: "Параметры from и to должны быть в формате YYYY-MM-DD" });
+    }
+
+    if (from && to && from > to) {
+      return res.status(400).json({ error: "Начальная дата (from) не может быть позже конечной (to)" });
+    }
+
     const events = await getEvents({
       range: range === "all" ? undefined : range,
+      from,
+      to,
       date,
       search
     });
